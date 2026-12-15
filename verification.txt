@@ -1,0 +1,26 @@
+Lean (version 4.12.0, x86_64-unknown-linux-gnu, commit dc2533473114, Release)
+[(0, [0, 1, 2, 3, 4, 5]), (1, [1]), (2, [1, 4]), (3, [1, 3, 5]), (4, [1, 4]), (5, [1])]
+'BeyondDean.integers' depends on axioms: [propext]
+'BeyondDean.viaCriterion' depends on axioms: [propext]
+'BeyondDean.allSolutions' depends on axioms: [propext]
+'BeyondDean.failure' does not depend on any axioms
+'BeyondDean.solve_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+theorem flipTactic : ∀ (A B : Prop), A ∨ B → B ∨ A :=
+fun A B h => Or.casesOn (motive := fun t => h = t → B ∨ A) h (fun a h => Or.inr a) (fun b h => Or.inl b) (Eq.refl h)
+theorem flipTerm : ∀ (A B : Prop), A ∨ B → B ∨ A :=
+fun A B h => Or.elim h (fun a => Or.inr a) fun b => Or.inl b
+@Or.elim : ∀ {a b c : Prop}, a ∨ b → (a → c) → (b → c) → c
+@criterion : ∀ {R : Type} [inst : OfNat R 0] [inst_1 : OfNat R 1] [inst_2 : Mul R] [inst_3 : Sub R] [inst_4 : Add R],
+  (∀ (a b c : R), (a - b) * c = a * c - b * c) →
+    (∀ (a : R), 1 * a = a) →
+      (∀ (a : R), a * 0 = 0) →
+        (∀ (a b : R), a - b = 0 ↔ a = b) → (∀ (a : R), a + 1 - 1 = a) → (DeanRule R ↔ NoZeroProducts R)
+p n : Int
+⊢ (n - 1) * p = 0 ↔ p = 0 ∨ n = 1
+p n : Int
+⊢ n - 1 = 0 ∨ p = 0 ↔ p = 0 ∨ n = 1
+p n : Int
+⊢ n = 1 ∨ p = 0 ↔ p = 0 ∨ n = 1
+[1, 4, 7, 10]
+'BeyondDean.criterion' depends on axioms: [propext]
+'steps' depends on axioms: [propext]

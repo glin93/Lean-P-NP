@@ -1,0 +1,343 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,url}
+\newcommand{\co}[1]{\texttt{#1}}
+\newtheorem{theorem}{Theorem}
+\title{How to Prove $P=NP$ in Lean\\
+A First Lesson in Checking What You Proved}
+\author{\IEEEauthorblockN{ChatGPT (AI drafting and formalization) \quad Zehao Lin (correspondence)}
+\IEEEauthorblockA{Teaching note $\cdot$ December 2026 $\cdot$ Algebraic interpretation only}}
+\linespread{0.95}
+\begin{document}
+\maketitle
+\begin{abstract}
+A programmer joke gives two answers to a question about
+$P=NP$. Taking multiplication literally, we ask which law
+makes the list complete. A single substitution recovers that
+law from the answer. We use this equivalence to teach three
+tasks in Lean 4: specifying a proposition, constructing evidence,
+and auditing what the kernel checked. A counterexample modulo
+six and a verified enumerator expose a missing hypothesis.
+The letters denote ring elements. No conclusion about computational
+complexity follows.
+\end{abstract}
+\section{An interview answer without a proof}
+In a story collected in \emph{Jeff Dean Facts}~\cite{joke},
+an interviewer asks Jeff Dean what would follow if $P=NP$.
+The reported answer is \emph{P = 0 or N = 1}. The collection
+is folklore. We have no transcript. What we do have is a
+sentence with no accompanying proof, formal or otherwise.
+Even the direction of the implication deserves attention.
+
+Substituting either answer verifies that it works. The interviewer,
+however, asked what \emph{follows} from the equality. Substitution
+has proved the converse. To honor both readings we ask for
+an equivalence. We call it the Dean rule for this exercise.
+We claim no novelty for the algebra.
+
+In complexity theory $\mathsf{NP}$ is a single name. Lean
+likewise reads \co{NP} as one identifier. Our \co{n * p}
+deliberately introduces multiplication. A checker can reject
+an ill-typed product. It cannot tell us whether the interviewer
+meant multiplication.
+
+\section{The proof on paper}
+Let $R$ be a unital ring, possibly noncommutative. Write
+\begin{align*}
+D(R)&:\quad \forall p,n,\quad p=np\iff(p=0\lor n=1),\\
+Z(R)&:\quad \forall a,b,\quad ab=0\implies(a=0\lor b=0).
+\end{align*}
+Writing out $Z$ avoids any convention about the zero ring.
+\begin{theorem}For every such ring, $D(R)\iff Z(R)$.\end{theorem}
+\begin{IEEEproof}
+First record the identity
+\begin{equation}\label{factor}
+p=np\iff(n-1)p=0.
+\end{equation}
+Indeed, $(n-1)p=np-p$. Assume $Z(R)$. Equation~(\ref{factor})
+gives $n-1=0$ or $p=0$, and either answer works by
+substitution. Conversely, suppose $D(R)$ and take any $ab=0$.
+Put $p=b$ and $n=a+1$. Then $(n-1)p=ab=0$, so $D(R)$ gives
+$b=0$ or $a+1=1$. The latter implies $a=0$.
+\end{IEEEproof}
+Every zero product with both factors nonzero gives a missed
+solution, and every missed solution gives such a pair. The maps
+$(a,b)\mapsto(b,a+1)$ and $(p,n)\mapsto(n-1,p)$ are inverse.
+No division by $p$ occurs.
+
+\begin{theorem}For fixed $p$, all solutions are given by
+$\{a+1:a\in\operatorname{Ann}_{\ell}(p)\}$, where
+$\operatorname{Ann}_{\ell}(p)=\{a:ap=0\}$.\end{theorem}
+\begin{IEEEproof}
+Given a solution take $a=n-1$ in~(\ref{factor}).
+Conversely if $ap=0$, then $n=a+1$ satisfies~(\ref{factor}).
+\end{IEEEproof}
+Order matters. For matrix units $p=E_{11}$ and $a=E_{12}$
+in dimension two, $ap=0$ but $pa=a$. Moving the factor
+to the right loses $n=I+a$. This illustration is on paper only.
+
+\section{Translating the integer argument}
+Here is the proof from \co{BeyondDean.lean}, using ASCII
+logical notation.
+\begin{verbatim}
+theorem integers (p n : Int) :
+    p = n * p <-> Or (p = 0) (n = 1) := by
+  rw [factor Int.sub_mul Int.one_mul
+        (fun _ _ => Int.sub_eq_zero),
+      Int.mul_eq_zero, Int.sub_eq_zero]
+  exact or_comm
+\end{verbatim}
+The binders introduce arbitrary integers. The type after the
+colon is the contract. Does it include $p=0$? Does it quantify
+over $n$? Does it require both directions? A reverse implication
+alone would pass every substitution test in the introduction.
+
+On paper, factoring hides several steps. The lemma \co{factor}
+rewrites the right side of~(\ref{factor}) by distributivity,
+the left identity, and $x-y=0\iff x=y$. This leaves
+$p=np\iff np=p$, closed by \co{eq\_comm}. The anonymous
+function supplies two explicit inputs for the general law.
+Lean infers the implicit arguments of \co{Int.sub\_eq\_zero}
+from the expected result.
+
+The tactic \co{rw} uses evidence of equality or equivalence to
+replace matching expressions. Here are the successive targets
+in \co{integers}, with $B$ abbreviating $p=0\lor n=1$:
+\begin{align*}
+(p=np)&\iff B\\
+((n-1)p=0)&\iff B\\
+(n-1=0\lor p=0)&\iff B\\
+(n=1\lor p=0)&\iff B.
+\end{align*}
+The final target follows by symmetry of disjunction. The middle
+transition is exactly where \co{Int.mul\_eq\_zero} enters.
+Distributivity alone cannot justify it.
+\section{Making a hidden assumption an input}
+The source uses \co{import Std}. In the abstract section
+\co{[Mul R]} supplies a multiplication operation without any
+distributive law. Numerals come from \co{OfNat} instances.
+We pass the laws as arguments so students can see what each
+proof consumes.
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Argument & Mathematical content \\ \hline
+\co{dist} & $(a-b)c=ac-bc$\\
+\co{unitL}, \co{zeroR} & $1a=a$, $a0=0$\\
+\co{diff} & $a-b=0\iff a=b$\\
+\co{undo} & $(a+1)-1=a$\\
+\co{restore} & $(a-1)+1=a$\\ \hline
+\end{tabular}
+\end{center}
+The first five laws suffice for \co{criterion}.
+The theorem \co{allSolutions} uses \co{restore} and drops
+\co{zeroR}. These are conditional theorems. The file instantiates
+the criterion at \co{Int}. The passage to unital rings on paper
+uses the familiar fact that their operations satisfy these laws.
+No external ring hierarchy is required.
+
+Consider the difficult direction of \co{criterion}.
+After \co{constructor} splits the equivalence,
+\co{intro rule a b hab} introduces $D(R)$, two elements,
+and evidence that $ab=0$. The target is $a=0\lor b=0$.
+The next lines implement the substitution:
+\begin{verbatim}
+have h : b = (a + 1) * b := by
+  rw [factor dist unitL diff, undo]
+  exact hab
+rcases (rule b (a + 1)).mp h with hb | ha
+\end{verbatim}
+The local lemma \co{h} has exactly the input type required by
+the forward direction (\co{.mp}) of the specialized rule.
+Case analysis produces two obligations. Evidence \co{hb}
+of $b=0$ proves the right disjunct by \co{Or.inr hb}.
+In the other branch \co{ha} has type $a+1=1$. Selecting
+the left disjunct and rewriting $a$ backwards using
+\co{undo} turns the goal into $a+1-1=0$. The law
+\co{diff} reduces this to the type of \co{ha}.
+The paper's word \emph{implies} concealed this last conversion.
+
+\section{Why the checker accepts a proof}
+Lean represents a proposition as a type in \co{Prop} and
+a proof as a term of that type~\cite{lean}. Given evidence
+$h:A$, the constructor \co{Or.inl h} builds evidence of
+$A\lor B$. An implication is a function from evidence of the
+premise to evidence of the conclusion. A universal proof takes
+an arbitrary input. An equivalence packages functions in both
+directions. Thus a proof of $D(R)\to Z(R)$ converts
+\emph{any} Dean rule witness into a proof about \emph{any}
+zero product.
+
+The elaborator resolves notation and implicit inputs. Tactics
+construct a term, often by introducing intermediate goals.
+The kernel checks the term against the declared type using the
+environment's definitions, theorems and axioms. A tactic that
+merely reports success without producing well-typed evidence
+cannot by itself persuade the kernel. A declaration admitted
+with \co{sorry}, however, uses an axiom. A successful build
+leaves an important question: what assumptions were used?
+
+We audited five results with \co{\#print axioms} in Lean 4.12.0.
+The modular refutation \co{failure} reports none.
+The two integer proofs and \co{allSolutions} report propositional
+extensionality. The enumeration specification also reports
+classical choice and quotient soundness. These are standard
+Lean dependencies. None reports \co{sorryAx}. The audit lists
+transitive dependencies without establishing that each is
+indispensable. Trust extends to the logical foundations, kernel
+and execution environment. Readers must still decide whether
+the declared type captures their question.
+
+\section{A counterexample and a checked program}
+With $p=2,n=4$ modulo six, $np=8\equiv2$ while both
+disjuncts fail. In \co{Fin 6}, multiplication reduces modulo
+six. The tactic \co{by decide} checks the conjunction of the
+equality and both inequalities by computation. The proof
+\co{failure} feeds the equality into a hypothetical rule and
+eliminates both possible answers. One witness refutes a
+universal claim.
+
+\begin{table}[!t]
+\caption{All representatives returned by \co{solve 6 p}.}
+\centering
+\begin{tabular}{c|l|l}
+$p$ & Admissible $n$ & Missed by the two branches\\ \hline
+0 & 0, 1, 2, 3, 4, 5 & none\\
+1 & 1 & none\\
+2 & 1, 4 & 4\\
+3 & 1, 3, 5 & 3, 5\\
+4 & 1, 4 & 4\\
+5 & 1 & none
+\end{tabular}
+\end{table}
+
+For positive $m$, \co{solve} filters the natural numbers
+$0,\ldots,m-1$ by a decidable equality of remainders. Its
+specification, proved by simplifying list membership, is
+\[
+ n\in\operatorname{solve}(m,p)
+ \iff n<m\ \land\ p\bmod m=(np)\bmod m.
+\]
+The forward implication guarantees soundness. The reverse
+guarantees completeness within the chosen representatives.
+The code also accepts $m=0$ and returns an empty list. We assign
+no modular interpretation to that input. The specification
+concerns membership, without a claim about ordering or duplicates.
+
+The table is a run of \co{\#eval}. A separate \co{example}
+proves the exact list for $p=2,m=6$ by \co{decide}. Neither
+establishes the specification for arbitrary inputs. Conversely,
+the general specification need not list a single run. The
+\co{Fin 6} and natural remainder developments are separate.
+We do not claim a formal bridge between the representations.
+
+\section{A classroom experiment}
+Run \co{lean BeyondDean.lean} with the pinned toolchain.
+In a copy, replace the integer type in the statement by
+\co{Fin 6}. The integer lemmas no longer apply. This diagnostic
+establishes only a type mismatch. Use \co{failure} to show
+that the revised universal statement leads to contradiction.
+
+Next remove \co{Int.mul\_eq\_zero} from the rewrite list.
+Inspect the unproved goal and restore the missing law.
+Finally change the filter to test only $n=1$. At $m=6,p=2$,
+its only answer is correct, but the omitted $4$ defeats
+completeness. These failures separate an inapplicable lemma,
+a false conjecture and an incomplete program.
+
+A human proof earns its brevity by selecting the idea worth
+remembering: shift a zero divisor by one. The formal proof
+records every dependency needed to carry that idea through.
+The interview answer makes a useful exercise precisely because
+we must decide what it says before asking Lean to check it.
+
+\begin{thebibliography}{2}
+\bibitem{joke} lkyuchukov, \emph{Jeff Dean Facts}, GitHub Gist,
+folklore collection. \url{https://gist.github.com/lkyuchukov/05962852e9239f0c2f0ccbd69e818d58}.
+\bibitem{lean} J. Avigad, L. de Moura, S. Kong, and S. Ullrich,
+\emph{Theorem Proving in Lean 4}, chs. 2--5.
+\url{https://lean-lang.org/theorem_proving_in_lean4/}.
+\end{thebibliography}
+\clearpage
+\onecolumn
+\section*{Teaching Appendix: Five Green Lights and What They Mean}
+\begin{center}
+\emph{Lab guide for Pitfalls.lean and Lab.lean}\quad$\cdot$\quad Lean 4.12.0
+\end{center}
+\noindent
+A reviewer receives a screenshot showing a successful Lean command.
+What exactly has been established? Ask for the declaration, its environment,
+and a clean build. The five experiments below all run to completion under
+the default settings. Only the first emits a warning. The deliberately
+unsound declarations live in a separate file that the checked development
+never imports.
+
+\subsection*{A. A hole can survive a successful process exit}
+\begin{verbatim}
+theorem unfinished : (2 : Nat) = 3 := by
+  sorry
+#print axioms unfinished
+\end{verbatim}
+Lean warns that the declaration uses a placeholder. The process exits
+successfully. The audit reports \co{sorryAx}, which can supply a term of
+the requested type without a derivation. Downstream proofs can inherit
+the dependency even when their own source contains no placeholder.
+Our main build promotes warnings to errors. The next case explains why
+this is insufficient.
+
+\subsection*{B. Introducing a premise can make a false conclusion cheap}
+\begin{verbatim}
+axiom gift : (2 : Nat) = 3
+theorem fromGift : (2 : Nat) = 3 := gift
+#print axioms fromGift
+\end{verbatim}
+The result depends on \co{Pitfalls.gift}. The kernel checked that the
+provided constant has the required type. Nobody established the axiom.
+Adding it to ordinary natural-number arithmetic contradicts the distinctness
+of the numerals. Compare this with a standard foundational dependency such
+as \co{propext}: both appear in the audit, but their mathematical justification
+is a separate question. A count of axioms is a poor trust metric.
+
+\subsection*{C. An empty axiom list can accompany a vacuous theorem}
+\begin{verbatim}
+theorem emptyCase (p : Int) (h : Not (p = p)) : (2 : Nat) = 3 :=
+  False.elim (h rfl)
+\end{verbatim}
+Read the whole type: for every integer $p$, \emph{if} $p\ne p$ then $2=3$.
+Reflexivity contradicts the input, and elimination of falsehood supplies
+the conclusion. The audit reports no axioms. The conditional is valid.
+To obtain an unconditional equality one would still have to supply the
+impossible argument. In an applied theorem, try constructing one admissible
+input before celebrating a universal guarantee.
+
+\subsection*{D. A perfect proof can answer the wrong question}
+\begin{verbatim}
+def P : Nat := 7
+def NP : Nat := 7
+theorem headline : P = NP := rfl
+\end{verbatim}
+Both sides unfold to the same numeral. The audit reports no axioms.
+Inspecting the definitions reveals the mismatch. Our own algebraic
+interpretation is a more instructive version of the same risk.
+The symbol string in the title cannot specify a mathematical problem.
+For the complexity question one would need definitions of languages,
+computational models, resource bounds and the two classes.
+
+\subsection*{E. A computed value has no universal quantifier}
+\begin{verbatim}
+#eval decide ((2 : Nat) = 1 * 2)
+\end{verbatim}
+The output is \co{true}. No theorem is declared. By contrast,
+\co{example : (2 : Nat) = 1 * 2 := by decide} checks evidence for
+one proposition. The theorem \co{solve\_spec} binds three arbitrary
+naturals. Its scope comes from those binders and the proof of the equivalence.
+
+\subsection*{A review protocol}
+Rebuild the source with pinned dependencies. Inspect the full type with
+\co{\#check @criterion}, unfold the predicates, and compare each quantifier
+with the prose. Check that the assumptions admit the intended instances.
+Run \co{\#print axioms} on the final declarations, including imported
+dependencies through their transitive audit. Finally, ask which direction
+would catch a missing answer. In \co{Lab.lean}, a filter returning only
+$1$ passes soundness modulo six for $p=2$. The missing $4$ refutes
+completeness. No kernel can repair a specification that asks only for soundness.
+\end{document}

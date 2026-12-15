@@ -1,0 +1,10 @@
+Pitfalls.lean:6:8: warning: declaration uses 'sorry'
+'Pitfalls.unfinished' depends on axioms: [sorryAx]
+'Pitfalls.fromGift' depends on axioms: [Pitfalls.gift]
+'Pitfalls.emptyCase' does not depend on any axioms
+'Pitfalls.headline' does not depend on any axioms
+def Pitfalls.P : Nat :=
+7
+def Pitfalls.NP : Nat :=
+7
+true
