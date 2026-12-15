@@ -1,98 +1,172 @@
-# 如何用 Lean 证明 P = NP？第一课，先看你证明了什么
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-面试官问，如果 P = NP 成立，可以推出什么？
+<h1 align="center">How to Prove P = NP in Lean</h1>
+<p align="center">
+  <strong>A First Lesson in Checking What You Proved</strong><br>
+  <em>December 2026 · Accepted by the Lean kernel · Camera-ready</em>
+</p>
 
-[Jeff Dean 的段子](https://gist.github.com/lkyuchukov/05962852e9239f0c2f0ccbd69e818d58)给了一个答案，**P = 0 或 N = 1**。
+<p align="center">
+  ChatGPT<sup>1</sup> &nbsp; · &nbsp; <a href="https://github.com/glin93">Zehao Lin</a><sup>2,✉</sup><br>
+  <sub><sup>1</sup> Formalization and illustration &nbsp; <sup>2</sup> Corresponding author</sub>
+</p>
 
-现在轮到你面试了。把 NP 读成乘积，固定 P = 2，先模 7，再模 6。两轮都只回答 N = 1，能拿满分吗？
+<p align="center">
+  <a href="BeyondDean.pdf"><b>Paper</b></a> &nbsp;·&nbsp;
+  <a href="BeyondDean.lean"><b>Proofs</b></a> &nbsp;·&nbsp;
+  <a href="#demo"><b>Reproduce</b></a> &nbsp;·&nbsp;
+  <a href="#results"><b>Results</b></a> &nbsp;·&nbsp;
+  <a href="#class"><b>Supplement</b></a> &nbsp;·&nbsp;
+  <a href="#cite"><b>BibTeX</b></a>
+</p>
 
-> 本课研究代数等式 `p = n * p`。复杂性理论里的 NP 是一个完整的名字。本项目没有证明 P 与 NP 两个复杂性类相等或不等。
+<p align="center">
+  <a href="https://github.com/glin93/Lean-P-NP/actions/workflows/check.yml"><img alt="Lean classroom CI" src="https://github.com/glin93/Lean-P-NP/actions/workflows/check.yml/badge.svg?branch=main"></a>
+  <a href="lean-toolchain"><img alt="Lean 4.12.0" src="https://img.shields.io/badge/Lean-4.12.0-365486"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-00897b"></a>
+  <a href="#limitations"><img alt="Prize money: $0" src="https://img.shields.io/badge/Prize%20money-%240-d65f00"></a>
+</p>
 
-## 先答题，再看论文
+## Abstract
 
-安装 [elan](https://github.com/leanprover/elan) 后，在项目根目录运行下面的命令。首次启动可能需要下载 Lean 4.12.0。无需 mathlib。Windows 可用 Git Bash。
+We establish **necessary and sufficient conditions for P = NP**. Over the integers, P = 0 and N = 1 exhaust all solutions. Our approach introduces a single multiplication operator between N and P. All subsequent steps are verified in Lean 4.
 
-```sh
-sh check.sh quiz
+Transferring the result from arithmetic modulo 7 to arithmetic modulo 6 doubles the number of solutions at P = 2. We account for the entire gain with one zero divisor.
+
+<p align="center">
+  <img src="figures/missing-four.png" width="820" alt="Doubling gives 2 for input 1 modulo 7, and for both 1 and 4 modulo 6."><br>
+  <em>Figure 1. We changed the modulus by one. The number of correct answers doubled.</em><br>
+  <sub><b>Drawn by coauthor ChatGPT in the popular top-tier conference style</b> using image generation. The octopus was not peer-reviewed.</sub>
+</p>
+
+## 1. Method
+
+We start from [Dean’s conjecture](https://gist.github.com/lkyuchukov/05962852e9239f0c2f0ccbd69e818d58). A direct transcription into Lean encounters an early obstacle. The parser treats `NP` as a single identifier. We address this at preprocessing time.
+
+```diff
+- P = NP
++ P = N * P
 ```
 
-三轮题，每行输入一组非负整数，用空格分隔。顺序随意，同一个数只能写一次。直接回车看答案，输入 `q` 离场。判卷用的是正文里的 `solve`。判卷逻辑有样例测试，通用正确性证明覆盖的是求解器。
+**Theorem 1 (main result).** Over the integers, the following characterization is exact.
+
+```lean
+theorem integers (p n : Int) : p = n * p ↔ p = 0 ∨ n = 1 := by
+  rw [factor Int.sub_mul Int.one_mul (fun _ _ => Int.sub_eq_zero),
+      Int.mul_eq_zero, Int.sub_eq_zero]
+  exact or_comm
+```
+
+Substitution gives the reverse implication. For the forward implication we resist the temptation to divide by P, which would remove an entire branch of our result.
+
+$$
+P=NP \iff (N-1)P=0 \iff N=1 \lor P=0.
+$$
+
+The last line of the [proof](BeyondDean.lean) restores the order in which the answers appeared in the original publication, a GitHub Gist.
+
+<a id="results"></a>
+
+## 2. Out-of-distribution generalization
+
+We freeze P at 2 and reduce the modulus from 7 to 6. The step justified over the integers by `Int.mul_eq_zero` no longer holds. More seriously, the theorem fails.
+
+```lean
+example : solve 7 2 = [1] := by decide
+example : solve 6 2 = [1, 4] := by decide
+```
+
+**Theorem 2 (source of the gain).** In a unital ring, Dean’s rule holds for every P and N **if and only if** a product of two nonzero elements can never be zero.
+
+Indeed, let `a × b = 0` with both factors nonzero. Setting `N = a + 1` and `P = b` gives a missed solution. Conversely every missed solution recovers such a pair as `(N − 1, P)`. Modulo 6, the pair `(3, 2)` recovers 4. We retain the unexpected result and [generalize the theorem](BeyondDean.lean) accordingly.
+
+## 3. Ablation study
+
+**Table 1.** We report all runs on our single test instance, P = 2 modulo 6. Precision and recall use distinct answers. Output length counts every occurrence.
+
+| Method | Predicted N | Precision ↑ | Recall ↑ | Output length |
+|---|---|---:|---:|---:|
+| [Dean baseline](Lab.lean) | `[1]` | 100% | 50% | 1 |
+| [Ours](BeyondDean.lean) | `[1, 4]` | **100%** | **100%** | 2 |
+| [Ours, twice](Bonus.lean) | `[1, 4, 1, 4]` | **100%** | **100%** | 4 |
+
+Doubling the output yields no improvement. Curiously, both variants satisfy our original specification.
+
+```lean
+theorem solve_spec (m p n : Nat) :
+    n ∈ solve m p ↔ n < m ∧ p % m = (n * p) % m := by
+  simp [solve]
+```
+
+Read left to right, every reported answer works. Read right to left, every valid representative appears. Neither direction specifies how often. We therefore prove [strict ordering and absence of duplicates](Bonus.lean) separately.
+
+<a id="limitations"></a>
+
+## 4. Limitations
+
+All results are conditional on the preprocessing step in Section 1. Removing it restores the original problem in computational complexity, on which we report **no progress**.
 
 <details>
-<summary>剧透区 · 第二位审稿人有话要说</summary>
+<summary><b>Appendix A. A shorter proof without multiplication</b></summary>
 
-![模 7 时只有 1 乘 2 得 2，模 6 时 1 和 4 乘 2 都得 2](figures/missing-four.png)
+An independent implementation reduces the proof to a single tactic and uses no axioms.
 
-**审稿人 4**　“你返回的每个答案都对。那我呢？”
+```lean
+def P : Nat := 7
+def NP : Nat := 7
+theorem headline : P = NP := rfl
+```
 
-模 6 时，4 × 2 = 8 ≡ 2。只返回 1 的程序精确率是 100%，召回率只有 50%。再把正确名单复印一遍，两个指标按集合计算都满分了，可是每个人会收到两封面试邀请。
+We excluded this result from the main table because the test label was present in both definitions. [Full implementation and four further baselines](Pitfalls.lean).
 
 </details>
 
-[英文戏仿论文](BeyondDean.pdf)前两页采用 IEEEtran 双栏排版，第三页是审稿实验。**图 1 采用当下流行的顶会风格，由共同作者 ChatGPT 使用图像生成工具亲自绘制。** 章鱼尚未通过同行评审。教学署名沿用玩笑约定，不代表任何机构或会议。
+<a id="demo"></a>
 
-## 复现与审计
+## Reproducibility
 
-```sh
-sh check.sh
-```
-
-脚本核对 Lean 版本，在临时目录编译，退出后清理。修改源码后请重新运行整个脚本。旧版脚本留下的 `.olean` 不参与本次检查。对照 [verification.txt](verification.txt) 时，首行平台名可能不同。
-
-| 打开哪个文件 | 找什么 |
-|---|---|
-| [BeyondDean.lean](BeyondDean.lean) | 从充分条件到完整分类，再看反例与枚举规格 |
-| [Lab.lean](Lab.lean) | 每一步改写后的目标，以及漏解程序 `naive` |
-| [Bonus.lean](Bonus.lean) | 为什么成员关系管不了重复，以及怎样把 `Fin` 和余数联系起来 |
-| [Quiz.lean](Quiz.lean) | 三轮面试的判卷与输入测试 |
-| [Audit.lean](Audit.lean) | 逐项检查关键声明的传递公理依赖 |
-| [Pitfalls.lean](Pitfalls.lean) | 故意留洞、引入错误公理的独立反例 |
-
-正式构建把警告视为错误。`Audit.lean` 对列出的声明只允许 `propext`、`Classical.choice` 和 `Quot.sound`。新增关键定理时请把名字加入清单。审计不判断局部前提能否满足，也无法判断定义有没有答非所问。
-
-单独运行反面教材，保留默认警告设置。
+Install [elan](https://github.com/leanprover/elan). The first run may download Lean 4.12.0. No mathlib required. Use Git Bash on Windows.
 
 ```sh
-lean Pitfalls.lean
+git clone https://github.com/glin93/Lean-P-NP.git
+cd Lean-P-NP
+sh check.sh          # Proofs and transitive axiom audit
+sh check.sh quiz     # Human baseline, three rounds in Chinese
+lean Pitfalls.lean   # Isolated negative controls, one expected sorry warning
 ```
 
-预期出现一次 `sorry` 警告，详见 [pitfalls-output.txt](pitfalls-output.txt)。正式构建不复制这个文件。不要把它导入正式证明。
+The [audit](Audit.lean) permits only `propext`, `Classical.choice` and `Quot.sound` across 18 named declarations. The zero-axiom result in Appendix A would pass this criterion comfortably.
 
-重建论文需要含 IEEEtran、amsmath、amssymb、graphicx 和 url 的 TeX 环境。在根目录运行两次 `pdflatex BeyondDean.tex`。
+<a id="class"></a>
 
-## 一节 45 分钟的课
+## Supplementary material
 
-**0–5 分钟，审题。** 先跑一轮面试，暂时不展示论文图 1。先问“把 0 和 1 代回去，算证明完了吗？”代入只证明了充分性。要求解集完整，还需要从等式推出两个分支至少成立一个。逻辑或允许两者同时成立。
+<p align="center">
+  <a href="BeyondDean.pdf#page=1"><img src="figures/paper-1.png" width="31%" alt="1. Theorems and proofs"></a>
+  <a href="BeyondDean.pdf#page=2"><img src="figures/paper-2.png" width="31%" alt="2. Experiments and counterexample"></a>
+  <a href="BeyondDean.pdf#page=3"><img src="figures/paper-3.png" width="31%" alt="3. Reviewer lab"></a>
+</p>
 
-**5–15 分钟，从纸面译到 Lean。** 先读 easy，再读 Lab.lean 的 steps。纸上写“移项、提取公因子”，Lean 要确定用哪侧分配律，减法是否满足差为零当且仅当相等。观察 trace_state 打印的 ⊢，左边是已有上下文，右边是待证目标。每次 rw 都保留从新目标回到旧目标的依据。
+[PDF](BeyondDean.pdf) · [LaTeX](BeyondDean.tex) · [Proof trace](Lab.lean) · [Build log](verification.txt) · [Negative controls](pitfalls-output.txt) · [Instructor notes and six exercises in Chinese](TEACHING.zh-CN.md)
 
-| 纸面动作 | Lean 中的证据 | 值得追问的事 |
-|---|---|---|
-| 任取整数 | (p n : Int) | 若换成自然数，截断减法会怎样？ |
-| 提取因子 | factor | 乘法顺序有没有变？ |
-| 积为零则有因子为零 | Int.mul_eq_zero | 模 6 为什么失效？ |
-| 交换分支 | or_comm | A 或 B 怎样变成 B 或 A？ |
-| 证明充要条件 | constructor 后分别证明 | 哪个方向保证没有漏解？ |
+<a id="cite"></a>
 
-**15–25 分钟，阅读证明项。** 对照 flipTactic 和 flipTerm。手写的函数先接收 h，再由 Or.elim 对 h 分情况。若拿到 A 的证据，它就在 B ∨ A 的右边，因此用 Or.inr。另一支正好反过来。用 #print 看策略生成的项，形状可以不同，最终接受同一个类型检查。人类证明可以省略读者能恢复的细节，Lean 允许作者省略可推断的信息，但精化器必须把它们补到内核能检查的程度。人类仍负责选对命题、解释发现过程、审查假设。
+## Citation and license
 
-**25–35 分钟，推翻再修复。** 手算模 6 时 3×2=0。将非零因子 3 加一，取 n=4、p=2 就得到漏解。一般地，令 a=n−1，则所有解恰为 a+1，其中 ap=0。阅读 criterion 的两个方向，再用 #check @criterion 检查参数。Lean 版本显式传入运算律，没有把“无零因子”偷偷放进判据的共同前提。整数是实际实例。矩阵例子只作纸面说明。
+```bibtex
+@misc{chatgptlin2026beyonddean,
+  title  = {How to Prove {P = NP} in {Lean}: A First Lesson in Checking What You Proved},
+  author = {{ChatGPT} and Lin, Zehao},
+  year   = {2026},
+  note   = {Teaching note and parody},
+  url    = {https://github.com/glin93/Lean-P-NP}
+}
+```
 
-**35–45 分钟，扮演审稿人。** 阅读论文附录并运行 Pitfalls.lean。先查完整类型和定义，再查 #print axioms。区分未填的洞、额外公理、不可能满足的局部前提、定义错位和只执行了计算。局部前提是定理类型的一部分，公理报告不会把它列出来。最后看 naive，它只给出正确答案 1，漏掉 4。solve_spec 的逆方向排除了这种错误。
+[MIT License](LICENSE) for the original code, teaching material and figures. Third-party materials retain their own terms.
 
-## 课后练习与核对
+> **ChatGPT, first author** — “I second the MIT License and the copyright notice naming Zehao Lin. Please don’t leave out 4 again.”
 
-1. 删除 steps 最后一行。余下目标的两个或命题次序相反。用 constructor 拆开等价，再用 flipTerm 分别构造两个方向，或恢复 exact or_comm。
-2. 模 12 固定 p=8，先算再看 Lab.lean。12 整除 8(n−1) 等价于 3 整除 n−1，故代表元为 1、4、7、10。
-3. 若把 Int 换成 Nat，为什么原改写不能照搬？0−1 在自然数中等于 0，但 0 不等于 1。这推翻了所用的差为零等价律，不能据此断言原分类在自然数上为假。
-4. 检查 solve_spec 能否排除重复输出。不能。把整个列表拼接自身，成员关系仍相同。在 Bonus.lean 中对照 doubleList_spec 和 solve_nodup。后者利用 solve_increasing 证明的严格递增性排除了重复。
-5. 在副本里把 integers 的 Int 换成 Fin 6。改写失败只说明整数引理用不上。恢复 Int 后，再单独移除 Int.mul_eq_zero，观察为什么下一步找不到形如 x − y = 0 的目标。真正推翻模 6 分类的是 failure。
-6. 找出 solve_fin 中使用 n.isLt 和 p.isLt 的两处地方。一个保证代表元在枚举范围内，另一个消去多余的取模。试着用这个定理从 modSix 得到列表成员证明。
-
-## 许可
-
-项目原创代码、讲义及插图采用 [MIT 许可证](LICENSE)。欢迎复制、改编和分发，请保留版权和许可声明。引用的第三方材料及外部依赖按各自的许可使用。
-
-> **一作 ChatGPT 表态**　「我也同意用 MIT 许可证，版权署名就写 Zehao Lin。唯一的请求是，别再把 4 漏了。」
->
-> 通讯作者注　最后一句是请求，不是附加许可条款。
+The last sentence adds no license conditions.
