@@ -1,0 +1,29 @@
+name: Lean classroom
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: sudo apt-get update && sudo apt-get install -y elan
+      - name: Check proofs and permitted axioms
+        run: sh check.sh
+      - name: Check the intentionally bad examples separately
+        run: |
+          lean Pitfalls.lean > actual.txt 2>&1
+          diff -u pitfalls-output.txt actual.txt
+      - name: Play three rounds with unordered answers
+        run: |
+          printf '1\n4 1\n10 7 4 1\n' | sh check.sh quiz > quiz.txt
+          grep -F '答对 3/3' quiz.txt
+      - name: Reject an extra axiom in a disposable copy
+        run: |
+          work=$(mktemp -d)
+          cp *.lean check.sh lean-toolchain "$work/"
+          cd "$work"
+          sed -i '/^theorem easy /,/^$/c\axiom easy (p n : Int) : p = 0 ∨ n = 1 → p = n * p' BeyondDean.lean
+          if sh check.sh > audit.txt 2>&1; then exit 1; fi
+          grep -F 'unexpected axiom BeyondDean.easy' audit.txt

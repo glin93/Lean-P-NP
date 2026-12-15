@@ -1,10 +1,10 @@
 \documentclass[conference]{IEEEtran}
-\usepackage{amsmath,amssymb,url}
+\usepackage{amsmath,amssymb,url,graphicx}
 \newcommand{\co}[1]{\texttt{#1}}
 \newtheorem{theorem}{Theorem}
 \title{How to Prove $P=NP$ in Lean\\
 A First Lesson in Checking What You Proved}
-\author{\IEEEauthorblockN{ChatGPT (AI drafting and formalization) \quad Zehao Lin (correspondence)}
+\author{\IEEEauthorblockN{ChatGPT (drafting, formalization and illustration) \quad Zehao Lin (correspondence)}
 \IEEEauthorblockA{Teaching note $\cdot$ December 2026 $\cdot$ Algebraic interpretation only}}
 \linespread{0.95}
 \begin{document}
@@ -176,19 +176,26 @@ cannot by itself persuade the kernel. A declaration admitted
 with \co{sorry}, however, uses an axiom. A successful build
 leaves an important question: what assumptions were used?
 
-We audited five results with \co{\#print axioms} in Lean 4.12.0.
-The modular refutation \co{failure} reports none.
-The two integer proofs and \co{allSolutions} report propositional
-extensionality. The enumeration specification also reports
-classical choice and quotient soundness. These are standard
-Lean dependencies. None reports \co{sorryAx}. The audit lists
-transitive dependencies without establishing that each is
-indispensable. Trust extends to the logical foundations, kernel
-and execution environment. Readers must still decide whether
-the declared type captures their question.
+Run \co{sh check.sh}. In Lean 4.12.0, \co{failure} uses no
+axioms. Both integer proofs and \co{allSolutions} use
+\co{propext}. The theorem \co{solve\_spec} also uses
+\co{Classical.choice} and \co{Quot.sound}. Our audit rejects
+other transitive axioms for the declarations listed in
+\co{Audit.lean}. A dependency need not be indispensable.
+Even a clean audit cannot tell us whether we asked the right question.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/missing-four.png}
+\caption{Who else gets a callback? Circles show all inputs $n$ for
+which doubling returns $2$. Modulo six, $4$ gets through too.
+\textbf{Drawn by coauthor ChatGPT in the popular top-tier conference style}
+using image generation. The octopus was not peer-reviewed.}
+\label{fig:callback}
+\end{figure}
 
 \section{A counterexample and a checked program}
-With $p=2,n=4$ modulo six, $np=8\equiv2$ while both
+In Fig.~\ref{fig:callback}, take $p=2,n=4$ modulo six. Then $np=8\equiv2$ while both
 disjuncts fail. In \co{Fin 6}, multiplication reduces modulo
 six. The tactic \co{by decide} checks the conjunction of the
 equality and both inequalities by computation. The proof
@@ -223,32 +230,28 @@ The code also accepts $m=0$ and returns an empty list. We assign
 no modular interpretation to that input. The specification
 concerns membership, without a claim about ordering or duplicates.
 
-The table is a run of \co{\#eval}. A separate \co{example}
-proves the exact list for $p=2,m=6$ by \co{decide}. Neither
-establishes the specification for arbitrary inputs. Conversely,
-the general specification need not list a single run. The
-\co{Fin 6} and natural remainder developments are separate.
-We do not claim a formal bridge between the representations.
+Table~I records a run of \co{\#eval}. In \co{Bonus.lean},
+\co{solve\_fin} connects the two representations. For
+$p,n:\mathrm{Fin}\,m$, their values are already in range, so
+membership of $n$'s value is equivalent to $p=np$ in
+$\mathrm{Fin}\,m$. An example reuses the witness from Fig.~\ref{fig:callback}
+to put $4$ on the list.
 
-\section{A classroom experiment}
-Run \co{lean BeyondDean.lean} with the pinned toolchain.
-In a copy, replace the integer type in the statement by
-\co{Fin 6}. The integer lemmas no longer apply. This diagnostic
-establishes only a type mismatch. Use \co{failure} to show
-that the revised universal statement leads to contradiction.
+\section{Ablation study: remove one answer}
+The baseline \co{naive} in \co{Lab.lean} always bets on $1$
+when $m>1$. At $m=6,p=2$ it scores perfect precision
+($1/1$) and half recall ($1/2$). A reviewer who checks only
+returned values would accept the paper. The other reviewer is $4$.
 
-Next remove \co{Int.mul\_eq\_zero} from the rewrite list.
-Inspect the unproved goal and restore the missing law.
-Finally change the filter to test only $n=1$. At $m=6,p=2$,
-its only answer is correct, but the omitted $4$ defeats
-completeness. These failures separate an inapplicable lemma,
-a false conjecture and an incomplete program.
+Print the list twice. Membership still holds
+(\co{doubleList\_spec}). Filtering preserves strict order
+(\co{solve\_increasing}), so the original list has no duplicates
+(\co{solve\_nodup}).
 
-A human proof earns its brevity by selecting the idea worth
-remembering: shift a zero divisor by one. The formal proof
-records every dependency needed to carry that idea through.
-The interview answer makes a useful exercise precisely because
-we must decide what it says before asking Lean to check it.
+\section*{Acknowledgment}
+First author ChatGPT writes, “I second the MIT License and
+the copyright notice naming Zehao Lin. Please don't leave out
+$4$ again.” No extra conditions apply.
 
 \begin{thebibliography}{2}
 \bibitem{joke} lkyuchukov, \emph{Jeff Dean Facts}, GitHub Gist,
@@ -264,7 +267,9 @@ folklore collection. \url{https://gist.github.com/lkyuchukov/05962852e9239f0c2f0
 \emph{Lab guide for Pitfalls.lean and Lab.lean}\quad$\cdot$\quad Lean 4.12.0
 \end{center}
 \noindent
-A reviewer receives a screenshot showing a successful Lean command.
+Try \co{sh check.sh quiz} before reading the answers. Then run
+\co{lean Pitfalls.lean} separately.\par\smallskip
+\noindent A reviewer receives a screenshot showing a successful Lean command.
 What exactly has been established? Ask for the declaration, its environment,
 and a clean build. The five experiments below all run to completion under
 the default settings. Only the first emits a warning. The deliberately

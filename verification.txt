@@ -1,4 +1,4 @@
-Lean (version 4.12.0, x86_64-unknown-linux-gnu, commit dc2533473114, Release)
+Lean (version 4.12.0, arm64-apple-darwin23.6.0, commit dc2533473114, Release)
 [(0, [0, 1, 2, 3, 4, 5]), (1, [1]), (2, [1, 4]), (3, [1, 3, 5]), (4, [1, 4]), (5, [1])]
 'BeyondDean.integers' depends on axioms: [propext]
 'BeyondDean.viaCriterion' depends on axioms: [propext]
@@ -24,3 +24,5 @@ p n : Int
 [1, 4, 7, 10]
 'BeyondDean.criterion' depends on axioms: [propext]
 'steps' depends on axioms: [propext]
+Checked transitive axioms of 18 declarations.
+PASS: proofs, lab, quiz, bonus and axiom audit

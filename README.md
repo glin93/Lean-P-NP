@@ -1,24 +1,68 @@
 # 如何用 Lean 证明 P = NP？第一课，先看你证明了什么
 
-英语短文见 BeyondDean.pdf。前两页按 IEEEtran conference 双栏排版，第三页为课堂实验。教学署名沿用玩笑约定，不代表任何机构或会议。题中的 NP 被有意解释为乘积，全文不涉及复杂性类相等的证明。
+面试官问，如果 P = NP 成立，可以推出什么？
 
-## 复现
+[Jeff Dean 的段子](https://gist.github.com/lkyuchukov/05962852e9239f0c2f0ccbd69e818d58)给了一个答案，**P = 0 或 N = 1**。
 
-安装 Lean 版本管理器 elan 后，在解压目录执行以下命令。首次运行可能需要下载 lean-toolchain 指定的 Lean 4.12.0。只使用 Std，无需 mathlib。
+现在轮到你面试了。把 NP 读成乘积，固定 P = 2，先模 7，再模 6。两轮都只回答 N = 1，能拿满分吗？
 
-    sh check.sh
+> 本课研究代数等式 `p = n * p`。复杂性理论里的 NP 是一个完整的名字。本项目没有证明 P 与 NP 两个复杂性类相等或不等。
 
-脚本先编译 BeyondDean.lean，再加载它运行 Lab.lean。警告视为错误。对照 verification.txt 可查看本次实际运行的输出。Windows 可用 Git Bash。论文用含 IEEEtran、amsmath、amssymb、url 的 TeX 环境运行两次 pdflatex BeyondDean.tex。
+## 先答题，再看论文
+
+安装 [elan](https://github.com/leanprover/elan) 后，在项目根目录运行下面的命令。首次启动可能需要下载 Lean 4.12.0。无需 mathlib。Windows 可用 Git Bash。
+
+```sh
+sh check.sh quiz
+```
+
+三轮题，每行输入一组非负整数，用空格分隔。顺序随意，同一个数只能写一次。直接回车看答案，输入 `q` 离场。判卷用的是正文里的 `solve`。判卷逻辑有样例测试，通用正确性证明覆盖的是求解器。
+
+<details>
+<summary>剧透区 · 第二位审稿人有话要说</summary>
+
+![模 7 时只有 1 乘 2 得 2，模 6 时 1 和 4 乘 2 都得 2](figures/missing-four.png)
+
+**审稿人 4**　“你返回的每个答案都对。那我呢？”
+
+模 6 时，4 × 2 = 8 ≡ 2。只返回 1 的程序精确率是 100%，召回率只有 50%。再把正确名单复印一遍，两个指标按集合计算都满分了，可是每个人会收到两封面试邀请。
+
+</details>
+
+[英文戏仿论文](BeyondDean.pdf)前两页采用 IEEEtran 双栏排版，第三页是审稿实验。**图 1 采用当下流行的顶会风格，由共同作者 ChatGPT 使用图像生成工具亲自绘制。** 章鱼尚未通过同行评审。教学署名沿用玩笑约定，不代表任何机构或会议。
+
+## 复现与审计
+
+```sh
+sh check.sh
+```
+
+脚本核对 Lean 版本，在临时目录编译，退出后清理。修改源码后请重新运行整个脚本。旧版脚本留下的 `.olean` 不参与本次检查。对照 [verification.txt](verification.txt) 时，首行平台名可能不同。
+
+| 打开哪个文件 | 找什么 |
+|---|---|
+| [BeyondDean.lean](BeyondDean.lean) | 从充分条件到完整分类，再看反例与枚举规格 |
+| [Lab.lean](Lab.lean) | 每一步改写后的目标，以及漏解程序 `naive` |
+| [Bonus.lean](Bonus.lean) | 为什么成员关系管不了重复，以及怎样把 `Fin` 和余数联系起来 |
+| [Quiz.lean](Quiz.lean) | 三轮面试的判卷与输入测试 |
+| [Audit.lean](Audit.lean) | 逐项检查关键声明的传递公理依赖 |
+| [Pitfalls.lean](Pitfalls.lean) | 故意留洞、引入错误公理的独立反例 |
+
+正式构建把警告视为错误。`Audit.lean` 对列出的声明只允许 `propext`、`Classical.choice` 和 `Quot.sound`。新增关键定理时请把名字加入清单。审计不判断局部前提能否满足，也无法判断定义有没有答非所问。
 
 单独运行反面教材，保留默认警告设置。
 
-    lean Pitfalls.lean
+```sh
+lean Pitfalls.lean
+```
 
-预期出现一次 sorry 警告，详见 pitfalls-output.txt。该文件故意加入错误公理，正式证明和练习都没有导入它。不要把三个文件拼起来使用。
+预期出现一次 `sorry` 警告，详见 [pitfalls-output.txt](pitfalls-output.txt)。正式构建不复制这个文件。不要把它导入正式证明。
+
+重建论文需要含 IEEEtran、amsmath、amssymb、graphicx 和 url 的 TeX 环境。在根目录运行两次 `pdflatex BeyondDean.tex`。
 
 ## 一节 45 分钟的课
 
-**0–5 分钟，审题。** 只给学生看 Jeff Dean 的六个符号和两种答案。先问“把 0 和 1 代回去，算证明完了吗？”代入只证明了充分性。要求解集完整，还需要从等式推出两个分支至少成立一个。逻辑或允许两者同时成立。
+**0–5 分钟，审题。** 先跑一轮面试，暂时不展示论文图 1。先问“把 0 和 1 代回去，算证明完了吗？”代入只证明了充分性。要求解集完整，还需要从等式推出两个分支至少成立一个。逻辑或允许两者同时成立。
 
 **5–15 分钟，从纸面译到 Lean。** 先读 easy，再读 Lab.lean 的 steps。纸上写“移项、提取公因子”，Lean 要确定用哪侧分配律，减法是否满足差为零当且仅当相等。观察 trace_state 打印的 ⊢，左边是已有上下文，右边是待证目标。每次 rw 都保留从新目标回到旧目标的依据。
 
@@ -38,7 +82,17 @@
 
 ## 课后练习与核对
 
-1. 删除 steps 最后一行。余下目标的两个或命题次序相反。用前面 flipTerm 分别构造两个方向，或恢复 exact or_comm。
+1. 删除 steps 最后一行。余下目标的两个或命题次序相反。用 constructor 拆开等价，再用 flipTerm 分别构造两个方向，或恢复 exact or_comm。
 2. 模 12 固定 p=8，先算再看 Lab.lean。12 整除 8(n−1) 等价于 3 整除 n−1，故代表元为 1、4、7、10。
 3. 若把 Int 换成 Nat，为什么原改写不能照搬？0−1 在自然数中等于 0，但 0 不等于 1。这推翻了所用的差为零等价律，不能据此断言原分类在自然数上为假。
-4. 检查 solve_spec 能否排除重复输出。不能。把整个列表拼接自身，成员关系仍相同。若应用要求去重，应另证 List.Nodup。
+4. 检查 solve_spec 能否排除重复输出。不能。把整个列表拼接自身，成员关系仍相同。在 Bonus.lean 中对照 doubleList_spec 和 solve_nodup。后者利用 solve_increasing 证明的严格递增性排除了重复。
+5. 在副本里把 integers 的 Int 换成 Fin 6。改写失败只说明整数引理用不上。恢复 Int 后，再单独移除 Int.mul_eq_zero，观察为什么下一步找不到形如 x − y = 0 的目标。真正推翻模 6 分类的是 failure。
+6. 找出 solve_fin 中使用 n.isLt 和 p.isLt 的两处地方。一个保证代表元在枚举范围内，另一个消去多余的取模。试着用这个定理从 modSix 得到列表成员证明。
+
+## 许可
+
+项目原创代码、讲义及插图采用 [MIT 许可证](LICENSE)。欢迎复制、改编和分发，请保留版权和许可声明。引用的第三方材料及外部依赖按各自的许可使用。
+
+> **一作 ChatGPT 表态**　「我也同意用 MIT 许可证，版权署名就写 Zehao Lin。唯一的请求是，别再把 4 漏了。」
+>
+> 通讯作者注　最后一句是请求，不是附加许可条款。
