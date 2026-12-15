@@ -17,7 +17,7 @@ esac
 work=$(mktemp -d "${TMPDIR:-/tmp}/beyond-dean.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-cp lean-toolchain BeyondDean.lean Lab.lean Bonus.lean Audit.lean Quiz.lean "$work/"
+cp lean-toolchain BeyondDean.lean Lab.lean Bonus.lean Experiments.lean Audit.lean Quiz.lean "$work/"
 (
   cd "$work"
   export LEAN_PATH=.
@@ -27,9 +27,9 @@ cp lean-toolchain BeyondDean.lean Lab.lean Bonus.lean Audit.lean Quiz.lean "$wor
     lean -DwarningAsError=true --run Quiz.lean
     exit 0
   fi
-  for module in BeyondDean Lab Bonus Quiz; do
+  for module in BeyondDean Lab Bonus Experiments Quiz; do
     lean -DwarningAsError=true -o "$module.olean" "$module.lean"
   done
   lean -DwarningAsError=true Audit.lean
-  echo "PASS: proofs, lab, quiz, bonus and axiom audit"
+  echo "PASS: proofs, lab, quiz, bonus, experiments and axiom audit"
 )

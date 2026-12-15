@@ -102,9 +102,57 @@ theorem solve_spec (m p n : Nat) :
 
 Read left to right, every reported answer works. Read right to left, every valid representative appears. Neither direction specifies how often. We therefore prove [strict ordering and absence of duplicates](Bonus.lean) separately.
 
+## 4. Sensitivity to token order
+
+We keep all parameters fixed and swap two adjacent symbols. For the integer matrices below, our result fails to generalize from NP to PN.
+
+```math
+P = \begin{pmatrix}1&0\\0&0\end{pmatrix},\quad
+A = \begin{pmatrix}0&1\\0&0\end{pmatrix},\quad
+N = I+A = \begin{pmatrix}1&1\\0&1\end{pmatrix}.
+```
+
+| Token order | Expansion | Verdict |
+|---|---|---|
+| NP | `(I + A)P = P + AP = P` | P = NP |
+| PN | `P(I + A) = P + PA = P + A` | P ≠ PN |
+
+The model has no positional embeddings. Matrix multiplication appears to supply its own. The [four-entry implementation](Experiments.lean) checks `AP = 0`, `PA = A`, `P = NP` and `P ≠ PN` with one `decide` and zero axioms. This is why the [solution formula](BeyondDean.lean) keeps the annihilator on the left.
+
+## 5. Zero-shot generalization to zero samples
+
+We hold the solver fixed and replace its specification. A predicate Q passes if the following equivalence holds for **every** natural number n.
+
+$$
+n \in \operatorname{solve}(m,2) \iff n < m \land Q(n).
+$$
+
+**Table 2.** Reducing the number of eligible candidates from six to zero improves the specification pass rate by **80 percentage points**.
+
+| Q(n) | m = 6 | m = 0 |
+|---|:---:|:---:|
+| `2 % m = (n * 2) % m` | Pass | Pass |
+| `True` | Fail | Pass |
+| `False` | Fail | Pass |
+| `n = 42` | Fail | Pass |
+| `2 = 3` | Fail | Pass |
+| **Specifications satisfied** | **1/5 (20%)** | **5/5 (100%)** |
+
+At m = 6 the candidate 0 rules out `True`, and 1 rules out the remaining three substitutes. At m = 0 the solver must still return an empty list. But no natural number is less than zero, so we can replace Q with **any proposition whatsoever**.
+
+```lean
+theorem zeroBlind (p n : Nat) (Q : Nat → Prop) :
+    n ∈ solve 0 p ↔ n < 0 ∧ Q n := by
+  simp [zeroModulus]
+```
+
+For every positive m, `1 % m` is a solution, even when m = 1. This single observation ruins the perfect score. [Lean checks both columns and the positive control](Experiments.lean).
+
+The denominator stayed at five specifications. We achieved 100% by removing every opportunity to tell them apart.
+
 <a id="limitations"></a>
 
-## 4. Limitations
+## 6. Limitations
 
 All results are conditional on the preprocessing step in Section 1. Removing it restores the original problem in computational complexity, on which we report **no progress**.
 
@@ -137,7 +185,7 @@ sh check.sh quiz     # Human baseline, three rounds in Chinese
 lean Pitfalls.lean   # Isolated negative controls, one expected sorry warning
 ```
 
-The [audit](Audit.lean) permits only `propext`, `Classical.choice` and `Quot.sound` across 18 named declarations. The zero-axiom result in Appendix A would pass this criterion comfortably.
+The [audit](Audit.lean) permits only `propext`, `Classical.choice` and `Quot.sound` across 24 named declarations. The zero-axiom result in Appendix A would pass this criterion comfortably.
 
 <a id="class"></a>
 

@@ -24,5 +24,11 @@ p n : Int
 [1, 4, 7, 10]
 'BeyondDean.criterion' depends on axioms: [propext]
 'steps' depends on axioms: [propext]
-Checked transitive axioms of 18 declarations.
-PASS: proofs, lab, quiz, bonus and axiom audit
+'BeyondDean.MatrixWitness.orderMatters' does not depend on any axioms
+'BeyondDean.zeroModulus' does not depend on any axioms
+'BeyondDean.zeroBlind' depends on axioms: [propext]
+'BeyondDean.positiveControl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BeyondDean.sixColumn' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BeyondDean.zeroColumn' depends on axioms: [propext]
+Checked transitive axioms of 24 declarations.
+PASS: proofs, lab, quiz, bonus, experiments and axiom audit

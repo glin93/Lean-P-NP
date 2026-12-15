@@ -23,22 +23,16 @@ complexity follows.
 \section{An interview answer without a proof}
 In a story collected in \emph{Jeff Dean Facts}~\cite{joke},
 an interviewer asks Jeff Dean what would follow if $P=NP$.
-The reported answer is \emph{P = 0 or N = 1}. The collection
-is folklore. We have no transcript. What we do have is a
-sentence with no accompanying proof, formal or otherwise.
-Even the direction of the implication deserves attention.
+The reported answer is \emph{P = 0 or N = 1}. This is folklore.
+We have no transcript and, more importantly, no proof.
 
-Substituting either answer verifies that it works. The interviewer,
-however, asked what \emph{follows} from the equality. Substitution
-has proved the converse. To honor both readings we ask for
-an equivalence. We call it the Dean rule for this exercise.
-We claim no novelty for the algebra.
+Substitution proves the converse of what the interviewer
+asked. We call the equivalence the Dean rule. We claim
+no novelty for the algebra.
 
 In complexity theory $\mathsf{NP}$ is a single name. Lean
-likewise reads \co{NP} as one identifier. Our \co{n * p}
-deliberately introduces multiplication. A checker can reject
-an ill-typed product. It cannot tell us whether the interviewer
-meant multiplication.
+also reads \co{NP} as one identifier. We introduce a product
+with \co{n * p}. Lean cannot check the interviewer's intent.
 
 \section{The proof on paper}
 Let $R$ be a unital ring, possibly noncommutative. Write
@@ -71,9 +65,10 @@ $\operatorname{Ann}_{\ell}(p)=\{a:ap=0\}$.\end{theorem}
 Given a solution take $a=n-1$ in~(\ref{factor}).
 Conversely if $ap=0$, then $n=a+1$ satisfies~(\ref{factor}).
 \end{IEEEproof}
-Order matters. For matrix units $p=E_{11}$ and $a=E_{12}$
-in dimension two, $ap=0$ but $pa=a$. Moving the factor
-to the right loses $n=I+a$. This illustration is on paper only.
+\emph{Sensitivity to token order.} Set $p=E_{11}$, $a=E_{12}$ and
+$n=I+a$ in $2\times2$ integer matrices. Then $ap=0$ but $pa=a$.
+Thus $p=np$ and $p\ne pn$. The proof \co{orderMatters} in
+\co{Experiments.lean} checks all four claims with \co{decide}.
 
 \section{Translating the integer argument}
 Here is the proof from \co{BeyondDean.lean}, using ASCII
@@ -130,8 +125,9 @@ Argument & Mathematical content \\ \hline
 \end{center}
 The first five laws suffice for \co{criterion}.
 The theorem \co{allSolutions} uses \co{restore} and drops
-\co{zeroR}. These are conditional theorems. The file instantiates
-the criterion at \co{Int}. The passage to unital rings on paper
+\co{zeroR}. We instantiate \co{criterion} at \co{Int}.
+
+The passage to unital rings on paper
 uses the familiar fact that their operations satisfy these laws.
 No external ring hierarchy is required.
 
@@ -226,9 +222,8 @@ specification, proved by simplifying list membership, is
 \]
 The forward implication guarantees soundness. The reverse
 guarantees completeness within the chosen representatives.
-The code also accepts $m=0$ and returns an empty list. We assign
-no modular interpretation to that input. The specification
-concerns membership, without a claim about ordering or duplicates.
+At $m=0$ the output is empty. We give this case no modular
+meaning. See part C of the teaching appendix.
 
 Table~I records a run of \co{\#eval}. In \co{Bonus.lean},
 \co{solve\_fin} connects the two representations. For
@@ -267,14 +262,8 @@ folklore collection. \url{https://gist.github.com/lkyuchukov/05962852e9239f0c2f0
 \emph{Lab guide for Pitfalls.lean and Lab.lean}\quad$\cdot$\quad Lean 4.12.0
 \end{center}
 \noindent
-Try \co{sh check.sh quiz} before reading the answers. Then run
-\co{lean Pitfalls.lean} separately.\par\smallskip
-\noindent A reviewer receives a screenshot showing a successful Lean command.
-What exactly has been established? Ask for the declaration, its environment,
-and a clean build. The five experiments below all run to completion under
-the default settings. Only the first emits a warning. The deliberately
-unsound declarations live in a separate file that the checked development
-never imports.
+A reviewer receives a screenshot of a successful Lean run. Running all five examples with \co{lean Pitfalls.lean} gives exit status zero. Only the first emits a warning.
+The main build never imports this file. Try \co{sh check.sh quiz} for a human baseline.
 
 \subsection*{A. A hole can survive a successful process exit}
 \begin{verbatim}
@@ -307,12 +296,36 @@ is a separate question. A count of axioms is a poor trust metric.
 theorem emptyCase (p : Int) (h : Not (p = p)) : (2 : Nat) = 3 :=
   False.elim (h rfl)
 \end{verbatim}
-Read the whole type: for every integer $p$, \emph{if} $p\ne p$ then $2=3$.
-Reflexivity contradicts the input, and elimination of falsehood supplies
-the conclusion. The audit reports no axioms. The conditional is valid.
-To obtain an unconditional equality one would still have to supply the
-impossible argument. In an applied theorem, try constructing one admissible
-input before celebrating a universal guarantee.
+The conditional uses no axioms. To obtain $2=3$, one must first supply a proof of $p\ne p$.
+Reflexivity rules out every candidate. The same issue can hide inside a range check.
+
+\smallskip
+\noindent\begin{minipage}[t]{0.62\linewidth}
+\textbf{Zero-shot generalization to zero samples.}
+Fix $p=2$. For each predicate $Q$, test whether every natural $n$ satisfies
+\[
+ n\in\operatorname{solve}(m,2)\iff n<m\land Q(n).
+\]
+At $m=0$ both sides are false for every $n$. The list must be empty,
+but even $Q(n)\equiv(2=3)$ passes. For $m>0$, the answer $1\bmod m$
+exposes any always-false predicate. The proofs \co{sixColumn} and
+\co{zeroColumn} in \co{Experiments.lean} check all ten entries.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.35\linewidth}
+\centering\small
+\textbf{Table II.} Specifications satisfied\\[3pt]
+\begin{tabular}{lcc}
+\hline
+$Q(n)$ & $m=6$ & $m=0$\\ \hline
+$2\bmod m=2n\bmod m$ & Pass & Pass\\
+True & Fail & Pass\\
+False & Fail & Pass\\
+$n=42$ & Fail & Pass\\
+$2=3$ & Fail & Pass\\ \hline
+Pass rate & $20\%$ & $100\%$\\ \hline
+\end{tabular}
+\end{minipage}
+\smallskip
 
 \subsection*{D. A perfect proof can answer the wrong question}
 \begin{verbatim}
@@ -337,12 +350,7 @@ one proposition. The theorem \co{solve\_spec} binds three arbitrary
 naturals. Its scope comes from those binders and the proof of the equivalence.
 
 \subsection*{A review protocol}
-Rebuild the source with pinned dependencies. Inspect the full type with
-\co{\#check @criterion}, unfold the predicates, and compare each quantifier
-with the prose. Check that the assumptions admit the intended instances.
-Run \co{\#print axioms} on the final declarations, including imported
-dependencies through their transitive audit. Finally, ask which direction
-would catch a missing answer. In \co{Lab.lean}, a filter returning only
-$1$ passes soundness modulo six for $p=2$. The missing $4$ refutes
-completeness. No kernel can repair a specification that asks only for soundness.
+Rebuild with the pinned toolchain. Read \co{\#check @criterion}, unfold its predicates and try to construct an admissible input.
+Check transitive dependencies with \co{\#print axioms}. Finally, remove a correct answer and check that the specification fails.
+When a score reaches 100\%, check how many inputs were eligible.
 \end{document}
